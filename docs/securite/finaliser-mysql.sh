@@ -32,7 +32,8 @@ sed -i -E "s/\\\$cfg\['Servers'\]\[\\\$i\]\['AllowNoPassword'\] = true;/\$cfg['S
 sed -i -E "s/(\\\$cfg\['blowfish_secret'\] = )'[^']*'/\1'$SECRET'/" "$PMA"
 
 # 3. Redémarrage
-/opt/lampp/lampp restartmysql
+/opt/lampp/xampp stopmysql
+/opt/lampp/xampp startmysql
 
 echo
 echo "Vérification (doit afficher 127.0.0.1:3307) :"
