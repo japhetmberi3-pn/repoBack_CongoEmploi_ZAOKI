@@ -27,7 +27,7 @@ class UserController extends Controller
 
         $users = User::query()
             ->when($request->boolean('with_trashed'), fn ($q) => $q->withTrashed())
-            ->when($request->q, fn ($q, $t) => $q->where(fn ($w) => $w->where('name', 'like', "%$t%")->orWhere('email', 'like', "%$t%")))
+            ->when($request->q ? '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $request->q).'%' : null, fn ($q, $t) => $q->where(fn ($w) => $w->where('name', 'like', $t)->orWhere('email', 'like', $t)))
             ->when($request->role, fn ($q, $r) => $q->whereHas('roles', fn ($w) => $w->where('name', $r)))
             ->when($request->status, fn ($q, $s) => $q->where('status', $s))
             ->with('roles')

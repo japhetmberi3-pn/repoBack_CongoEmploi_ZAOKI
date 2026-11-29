@@ -136,6 +136,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->status === AccountStatus::Locked && $this->locked_until?->isFuture();
     }
 
+    public function isBlocked(): bool
+    {
+        return $this->status === AccountStatus::Blocked;
+    }
+
     /** Le recruteur est-il membre actif de cette entreprise ? */
     public function belongsToCompany(Company|int $company): bool
     {

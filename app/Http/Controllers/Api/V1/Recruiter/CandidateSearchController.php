@@ -13,6 +13,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  * Recherche de profils par les recruteurs, en respectant la visibilité choisie :
  * « public » pour tout recruteur, « verified_recruiters » si le recruteur
  * appartient à une entreprise vérifiée. Les profils privés n'apparaissent jamais.
+ * Accès réservé aux formules qui incluent l'option (features.candidate_search).
  */
 class CandidateSearchController extends Controller
 {
@@ -24,7 +25,15 @@ class CandidateSearchController extends Controller
             'skill' => ['nullable', 'string', 'max:60'],
         ]);
 
-        $isVerifiedRecruiter = $request->user()->activeCompanies()->where('verification_status', 'verified')->exists();
+        // Option payante : réservée aux entreprises dont la formule inclut la recherche de profils (Business, Enterprise)
+        $companies = $request->user()->activeCompanies()->with('activeSubscription.plan')->get();
+        abort_unless(
+            $companies->contains(fn ($c) => (bool) ($c->currentPlan()?->features['candidate_search'] ?? false)),
+            403,
+            'La recherche de profils est incluse dans les formules Business et Enterprise.',
+        );
+
+        $isVerifiedRecruiter = $companies->contains(fn ($c) => $c->isVerified());
         $visibilities = [ProfileVisibility::Public->value];
 
         if ($isVerifiedRecruiter) {

@@ -33,7 +33,7 @@ class JobOfferController extends Controller
             ->when($request->company_id, fn ($q, $id) => $q->where('company_id', $id))
             ->when($request->status, fn ($q, $s) => $q->where('status', $s))
             ->with(['company', 'city'])
-            ->withCount('applications')
+            // applications_count est une colonne tenue à jour de façon atomique (hors candidatures retirées)
             ->latest()
             ->paginate(20);
 

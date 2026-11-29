@@ -31,6 +31,14 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->api(append: [SecurityHeaders::class]);
 
+        // Limite globale de l'API (limiteur « api » : 120 requêtes/min par utilisateur ou par IP).
+        // Indispensable : sans elle, une rafale de requêtes peut saturer PHP et MySQL.
+        $middleware->throttleApi();
+
+        // Le frontend Next (proxy /bff, même machine) transmet l'IP réelle du visiteur dans X-Forwarded-For.
+        // Seuls les appels venant de la machine locale sont crus : l'API ne doit pas être exposée directement sur Internet.
+        $middleware->trustProxies(at: ['127.0.0.1', '::1']);
+
         // Pas de redirection vers une page de connexion : c'est une API
         $middleware->redirectGuestsTo(fn () => null);
     })

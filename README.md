@@ -5,7 +5,7 @@ recherche d'emplois et de stages au Congo-Brazzaville, gratuite pour les candida
 Ce dépôt couvre **uniquement le backend** (cf. cahier des charges backend v1.0, complété par le rapport de mise à jour ZAOKI).
 
 > **Nom à confirmer :** « ZAOKI » doit encore être vérifié auprès de l'OAPI et de la DANPI avant son adoption juridique.
-> Le nom technique de la base (`congo_emploi`) et du dossier est conservé pour ne pas casser les installations existantes.
+> Bases de données : `zaoki` et `zaoki_test` (compte dédié `zaoki_app`). Le nom du dossier du dépôt est inchangé.
 
 - Laravel 13 · PHP 8.3+ · MySQL/MariaDB · Laravel Sanctum (jetons Bearer)
 - Toutes les routes sont préfixées par `/api/v1` et renvoient du JSON.
@@ -19,8 +19,8 @@ php artisan key:generate
 
 # Base de données (le MySQL de XAMPP écoute sur le port 3307)
 /opt/lampp/bin/mysql -h 127.0.0.1 -P 3307 -u root \
-  -e "CREATE DATABASE congo_emploi CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-      CREATE DATABASE congo_emploi_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+  -e "CREATE DATABASE zaoki CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+      CREATE DATABASE zaoki_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 
 php artisan migrate --seed    # tables + rôles, référentiels, plans, admin (+ démo en local)
 php artisan serve             # http://127.0.0.1:8000/api/v1/jobs
@@ -40,7 +40,7 @@ En local, les e-mails sont écrits dans `storage/logs/laravel.log` (`MAIL_MAILER
 ## Tests
 
 ```bash
-php artisan test   # utilise la base congo_emploi_test (voir phpunit.xml)
+php artisan test   # utilise la base zaoki_test (voir phpunit.xml)
 ```
 
 La suite couvre : authentification et verrouillage, limitation de débit, permissions et isolation entre entreprises (IDOR),
@@ -250,7 +250,20 @@ Valeurs par défaut prudentes, toutes modifiables :
 - Sauvegarde : `php artisan zaoki:backup` (mysqldump compressé, `chmod 600`, rotation `BACKUP_KEEP_DAYS`). Sous XAMPP, définir
   `MYSQLDUMP_PATH=/opt/lampp/bin/mysqldump`. Les fichiers privés se sauvegardent à part, par exemple
   `rsync -a storage/app/private/ /sauvegardes/zaoki-fichiers/`. Tester régulièrement la restauration :
-  `gunzip -c zaoki-….sql.gz | mysql -u root congo_emploi_restauration`.
+  `gunzip -c zaoki-….sql.gz | mysql -u root zaoki_restauration`.
+- **Connexion** : 5 échecs → 1 minute d'attente ; échec suivant → compte bloqué (e-mail d'alerte), déblocage par
+  « Mot de passe oublié » ou par l'équipe. Mêmes réponses pour une adresse inconnue (`LoginGuard`).
+- **Accès simultanés** : places de candidature réservées par un UPDATE conditionnel atomique (jamais dépassées, 409 au-delà),
+  postes pourvus contrôlés sous verrou, quota, demandes de formule et encaissements sérialisés (verrous `FOR UPDATE`).
+  Test réel : 20 processus simultanés pour 1 place → 1 acceptée, 19 refusées.
+- **Limite globale** : 120 requêtes/min par utilisateur ou IP sur toute l'API (`throttleApi`).
+- **Base de données** : compte dédié `zaoki_app` limité aux bases ZAOKI (jamais root), `.env` en `chmod 600`,
+  compte anonyme supprimé. Voir [docs/securite/securiser-mysql.sql](docs/securite/securiser-mysql.sql).
+- **Session navigateur** : le jeton vit dans un cookie `httpOnly` posé par le proxy Next `/bff` (illisible en JavaScript) ;
+  écritures protégées contre le CSRF (en-tête `X-ZAOKI-CSRF` + même origine). L'API fait confiance à `X-Forwarded-For`
+  uniquement depuis la machine locale : **en production, l'API ne doit être joignable que par le frontend** (Nginx :
+  `proxy_set_header X-Forwarded-For $remote_addr;` côté site, API non exposée sur Internet).
+- `APP_DEBUG` forcé à `false` en production même si `.env` dit le contraire (alerte dans les logs).
 - Suite dédiée `tests/Feature/SecurityTest.php` (15 tests) : injections SQL, champs protégés, XSS, élévation de privilèges,
   fuite de données, énumération de comptes, expiration des jetons, liens falsifiés, CORS, en-têtes.
 
@@ -259,6 +272,7 @@ Valeurs par défaut prudentes, toutes modifiables :
 | Méthode | Route | Accès |
 |---|---|---|
 | POST | `/auth/register`, `/auth/login`, `/auth/forgot-password`, `/auth/reset-password` | Public |
+| POST | `/auth/google` (connexion / inscription avec Google, jeton d'identité vérifié côté serveur) | Public |
 | POST | `/auth/logout`, `/auth/logout-all` · GET `/me`, `/me/export` · PATCH `/me`, `/me/preferences` · PUT `/me/password` · DELETE `/me` | Connecté |
 | GET | `/plans` (formules et tarifs) | Public |
 | GET | `/jobs` (filtres : `q`, `city`, `sector`, `type`, `contract_type`, `education_level`, `company`, `published_since`, `sort`) · `/jobs/{slug}` | Public |
@@ -289,3 +303,20 @@ Liste complète : `php artisan route:list --path=api`.
 - Traductions françaises des messages de validation génériques de Laravel (`lang/fr`).
 - Guide de déploiement (Ubuntu, Nginx, HTTPS) et procédure de sauvegarde/restauration testée.
 - Valider avec l'associé métier les choix de la section « points à arbitrer » ci-dessus.
+
+## Connexion avec Google
+
+`POST /api/v1/auth/google` reçoit le jeton d'identité (`credential`) produit par le bouton Google du frontend.
+Le backend vérifie la signature (certificats publics de Google, mis en cache 1 h), l'émetteur, le destinataire
+(`GOOGLE_CLIENT_ID`), les dates et l'adresse vérifiée, sans dépendance externe (`App\Services\GoogleIdTokenVerifier`).
+
+- Compte existant (même `google_id` ou même e-mail) → connexion ; le compte est lié et son e-mail marqué vérifié.
+- Nouvelle adresse → réponse `needs_registration: true` ; le frontend renvoie alors `account_type` + `accept_terms` +
+  `accept_privacy`, et le compte est créé avec les mêmes règles que l'inscription classique (mot de passe aléatoire :
+  « mot de passe oublié » permet d'en définir un).
+- Compte suspendu ou supprimé refusé ; limitation de débit du groupe `auth` ; actions tracées (`user.google_linked`,
+  `user.registered_with_google`).
+
+Configuration : créer un identifiant client OAuth « Application Web » dans la Google Cloud Console, ajouter les origines
+JavaScript autorisées (ex. `http://localhost:3000` et le domaine de production), puis renseigner `GOOGLE_CLIENT_ID`
+ici et `NEXT_PUBLIC_GOOGLE_CLIENT_ID` dans le frontend. Tests : `tests/Feature/Api/GoogleAuthTest.php`.

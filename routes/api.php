@@ -23,7 +23,6 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('jobs/{slug}', [V1\JobOfferController::class, 'show'])->name('jobs.show');
     Route::get('companies/{slug}', [V1\CompanyController::class, 'show'])->name('companies.show');
     Route::get('sitemap.xml', V1\SitemapController::class)->name('sitemap');
-    Route::get('plans', [V1\PlanController::class, 'index'])->name('plans.index');
 
     // ------------------------------------------------------------ Authentification
     Route::prefix('auth')->name('auth.')->middleware('throttle:auth')->group(function () {
@@ -31,6 +30,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('login', [Auth\AuthController::class, 'login'])->name('login');
         Route::post('forgot-password', [Auth\PasswordResetController::class, 'forgot'])->name('password.forgot');
         Route::post('reset-password', [Auth\PasswordResetController::class, 'reset'])->name('password.reset');
+        Route::post('google', Auth\GoogleAuthController::class)->name('google');
     });
 
     Route::get('auth/email/verify/{id}/{hash}', [Auth\EmailVerificationController::class, 'verify'])
@@ -54,6 +54,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('notifications', [V1\NotificationController::class, 'index'])->name('notifications.index');
         Route::post('notifications/read-all', [V1\NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
         Route::post('notifications/{id}/read', [V1\NotificationController::class, 'markAsRead'])->name('notifications.read');
+
+        // Tarifs : réservés aux recruteurs (et à l'équipe), pas au grand public ni aux candidats
+        Route::get('plans', [V1\PlanController::class, 'index'])->middleware('role:recruiter,moderator,admin')->name('plans.index');
 
         Route::post('reports', [V1\ReportController::class, 'store'])->middleware('throttle:10,60')->name('reports.store');
 

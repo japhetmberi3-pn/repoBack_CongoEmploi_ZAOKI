@@ -20,7 +20,7 @@ class SavedJobController extends Controller
 
     public function store(Request $request, JobOffer $jobOffer): JsonResponse
     {
-        abort_unless($jobOffer->isOpenForApplications(), 404);
+        abort_unless($jobOffer->isOnline(), 404);
         $request->user()->savedJobOffers()->syncWithoutDetaching([$jobOffer->id => ['created_at' => now()]]);
 
         return response()->json(['message' => 'Offre sauvegardée.'], 201);

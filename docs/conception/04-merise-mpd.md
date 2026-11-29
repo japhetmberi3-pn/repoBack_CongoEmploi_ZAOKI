@@ -1,6 +1,6 @@
 # MPD — Modèle physique des données (MySQL / MariaDB)
 
-Généré depuis la base `congo_emploi` le 29/11/2026. Moteur InnoDB, jeu de caractères `utf8mb4_unicode_ci`, dates en UTC.
+Généré depuis la base `zaoki` le 29/11/2026. Moteur InnoDB, jeu de caractères `utf8mb4_unicode_ci`, dates en UTC.
 
 > Ne pas modifier à la main : relancer `php docs/conception/generer-schema.php` après chaque migration.
 
@@ -13,6 +13,7 @@ Généré depuis la base `congo_emploi` le 29/11/2026. Moteur InnoDB, jeu de car
 | `id` | `bigint(20) unsigned` | non | auto | PK |
 | `name` | `varchar(255)` | non |  |  |
 | `email` | `varchar(255)` | non |  |  |
+| `google_id` | `varchar(64)` | oui |  |  |
 | `phone` | `varchar(30)` | oui |  |  |
 | `email_verified_at` | `timestamp` | oui |  |  |
 | `password` | `varchar(255)` | non |  |  |
@@ -34,7 +35,7 @@ Généré depuis la base `congo_emploi` le 29/11/2026. Moteur InnoDB, jeu de car
 | `deleted_at` | `timestamp` | oui |  |  |
 | `anonymized_at` | `timestamp` | oui |  |  |
 
-Index et contraintes : INDEX (account_type) · UNIQUE (email) · UNIQUE (phone) · INDEX (status).
+Index et contraintes : INDEX (account_type) · UNIQUE (email) · UNIQUE (google_id) · UNIQUE (phone) · INDEX (status).
 
 ### `roles`
 
@@ -391,11 +392,14 @@ Index et contraintes : INDEX (actor_id) · INDEX (company_id) · FK `actor_id` �
 | `salary_currency` | `varchar(3)` | non | `XAF` |  |
 | `salary_period` | `varchar(10)` | oui |  |  |
 | `positions` | `smallint(5) unsigned` | non | `1` |  |
+| `max_applications` | `int(10) unsigned` | oui |  |  |
+| `applications_count` | `int(10) unsigned` | non | `0` |  |
 | `status` | `varchar(20)` | non | `draft` |  |
 | `submitted_at` | `timestamp` | oui |  |  |
 | `published_at` | `timestamp` | oui |  |  |
 | `expires_at` | `timestamp` | oui |  |  |
 | `closed_at` | `timestamp` | oui |  |  |
+| `filled_at` | `timestamp` | oui |  |  |
 | `draft_reminded_at` | `timestamp` | oui |  |  |
 | `expiry_reminded_at` | `timestamp` | oui |  |  |
 | `moderated_by` | `bigint(20) unsigned` | oui |  | FK → users.id |

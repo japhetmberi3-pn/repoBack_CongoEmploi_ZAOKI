@@ -25,7 +25,7 @@ class JobOffer extends Model
     protected $fillable = [
         'company_id', 'title', 'summary', 'description', 'type', 'contract_type', 'city_id',
         'sector_id', 'location', 'is_remote', 'education_level', 'min_experience_years',
-        'salary_min', 'salary_max', 'salary_currency', 'salary_period', 'positions', 'expires_at',
+        'salary_min', 'salary_max', 'salary_currency', 'salary_period', 'positions', 'max_applications', 'expires_at',
     ];
 
     protected $casts = [
@@ -38,6 +38,7 @@ class JobOffer extends Model
         'submitted_at' => 'datetime',
         'published_at' => 'datetime',
         'expires_at' => 'datetime',
+        'filled_at' => 'datetime',
         'closed_at' => 'datetime',
         'moderated_at' => 'datetime',
         'draft_reminded_at' => 'datetime',
@@ -131,9 +132,34 @@ class JobOffer extends Model
 
     // ------------------------------------------------------------------ Règles
 
-    public function isOpenForApplications(): bool
+    /** Offre en ligne (publiée, non expirée) : visible et indexable, même si elle est complète. */
+    public function isOnline(): bool
     {
         return $this->status === JobOfferStatus::Published
             && ($this->expires_at === null || $this->expires_at->isFuture());
+    }
+
+    /** Offre en ligne qui accepte encore des candidatures (il reste des places). */
+    public function isOpenForApplications(): bool
+    {
+        return $this->isOnline() && ! $this->isFull();
+    }
+
+    /** Toutes les places de candidature sont prises (max_applications atteint). */
+    public function isFull(): bool
+    {
+        return $this->max_applications !== null && $this->applications_count >= $this->max_applications;
+    }
+
+    /** Places de candidature restantes (null = illimité). */
+    public function placesLeft(): ?int
+    {
+        return $this->max_applications === null ? null : max(0, $this->max_applications - $this->applications_count);
+    }
+
+    /** Clé de cache « offre complète » : refus immédiat, sans requête en base, des candidatures en trop. */
+    public static function fullCacheKey(int $id): string
+    {
+        return "job-offer:$id:full";
     }
 }

@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Api\V1\Auth;
 
+use App\Enums\AccountStatus;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\AuditLogger;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,7 +36,15 @@ class PasswordResetController extends Controller
         $status = Password::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function (User $user, string $password) {
-                $user->forceFill(['password' => $password, 'failed_login_attempts' => 0])->save();
+                // Nouveau mot de passe = déblocage d'un compte bloqué ou verrouillé après trop de tentatives
+                $wasBlocked = in_array($user->status, [AccountStatus::Blocked, AccountStatus::Locked], true);
+                $user->forceFill(['password' => $password, 'failed_login_attempts' => 0, 'locked_until' => null])->save();
+
+                if ($wasBlocked) {
+                    $user->forceFill(['status' => AccountStatus::Active])->save();
+                    AuditLogger::log('user.unblocked_by_password_reset', $user);
+                }
+
                 $user->tokens()->delete(); // révoque toutes les sessions existantes
                 event(new PasswordReset($user));
             },

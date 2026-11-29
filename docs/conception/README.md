@@ -22,4 +22,4 @@ php artisan migrate
 php docs/conception/generer-schema.php
 ```
 
-Le script lit la base `congo_emploi` sur `127.0.0.1:3307` (MySQL de XAMPP, utilisateur `root`). Une nouvelle table doit être rangée dans un groupe en haut du script, sinon il s'arrête en la signalant. Les autres documents se mettent à jour à la main.
+Le script lit la base `zaoki` sur `127.0.0.1:3307` (MySQL de XAMPP, utilisateur `root`). Une nouvelle table doit être rangée dans un groupe en haut du script, sinon il s'arrête en la signalant. Les autres documents se mettent à jour à la main.

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\JobOfferExpired;
 use App\Notifications\JobOfferModerated;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -42,6 +43,7 @@ class JobOfferService
 
         return DB::transaction(function () use ($job, $data) {
             $job->fill(Arr::except($data, ['skills']))->save();
+            Cache::forget(JobOffer::fullCacheKey($job->id)); // le nombre de places a pu changer
 
             if (array_key_exists('skills', $data)) {
                 $this->syncSkills($job, $data['skills'] ?? []);
@@ -62,15 +64,19 @@ class JobOfferService
             ]);
         }
 
-        $this->ensureQuotaAvailable($company, $job);
-
         if ($job->expires_at !== null && $job->expires_at->isPast()) {
             throw ValidationException::withMessages(['expires_at' => 'La date de clôture doit être dans le futur.']);
         }
 
-        $job->submitted_at = now();
+        // Verrou sur l'entreprise : deux soumissions simultanées ne peuvent pas prendre la même dernière place du quota
+        return DB::transaction(function () use ($company, $job, $actor) {
+            Company::whereKey($company->id)->lockForUpdate()->first();
+            $this->ensureQuotaAvailable($company, $job);
 
-        return $this->transition($job, JobOfferStatus::Pending, $actor);
+            $job->submitted_at = now();
+
+            return $this->transition($job, JobOfferStatus::Pending, $actor);
+        });
     }
 
     /** Décision de modération (publier, rejeter, suspendre…). */
@@ -126,6 +132,10 @@ class JobOfferService
             $job->status = $target;
             $job->save();
             $this->recordHistory($job, $from, $target, $actor, $reason);
+
+            if ($target === JobOfferStatus::Published) {
+                Cache::forget(JobOffer::fullCacheKey($job->id));
+            }
 
             return $job;
         });

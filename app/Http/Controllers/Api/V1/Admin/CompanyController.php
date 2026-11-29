@@ -29,7 +29,7 @@ class CompanyController extends Controller
 
         $companies = Company::query()
             ->when($request->verification_status, fn ($q, $s) => $q->where('verification_status', $s))
-            ->when($request->q, fn ($q, $t) => $q->where(fn ($w) => $w->where('public_name', 'like', "%$t%")->orWhere('legal_name', 'like', "%$t%")))
+            ->when($request->q ? '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $request->q).'%' : null, fn ($q, $t) => $q->where(fn ($w) => $w->where('public_name', 'like', $t)->orWhere('legal_name', 'like', $t)))
             ->with(['city', 'sector'])
             ->withCount(['documents', 'jobOffers'])
             ->latest()

@@ -85,7 +85,7 @@ class JobOfferController extends Controller
             ->with(['company.city', 'company.sector', 'city.department', 'sector', 'skills'])
             ->firstOrFail();
 
-        if ($job->status === JobOfferStatus::Published && $job->isOpenForApplications()) {
+        if ($job->isOnline()) {
             JobOffer::whereKey($job->id)->increment('views_count');
 
             return (new JobOfferResource($job))->additional(['seo' => $this->seo->jobOffer($job)]);

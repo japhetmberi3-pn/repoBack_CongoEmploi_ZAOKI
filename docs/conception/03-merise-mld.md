@@ -1,12 +1,12 @@
 # MLD — Modèle logique des données
 
-Généré depuis la base `congo_emploi` le 29/11/2026. Notation Merise : <u>clé primaire</u> soulignée, `#clé_étrangère` précédée d'un dièse (→ table référencée).
+Généré depuis la base `zaoki` le 29/11/2026. Notation Merise : <u>clé primaire</u> soulignée, `#clé_étrangère` précédée d'un dièse (→ table référencée).
 
 > Ne pas modifier à la main : relancer `php docs/conception/generer-schema.php` après chaque migration.
 
 ## Comptes et droits
 
-- **users** (<u>id</u>, name, email, phone, email_verified_at, password, account_type, status, status_reason, locked_until, failed_login_attempts, last_login_at, terms_accepted_at, terms_version, privacy_accepted_at, privacy_version, notification_preferences, timezone, remember_token, created_at, updated_at, deleted_at, anonymized_at)
+- **users** (<u>id</u>, name, email, google_id, phone, email_verified_at, password, account_type, status, status_reason, locked_until, failed_login_attempts, last_login_at, terms_accepted_at, terms_version, privacy_accepted_at, privacy_version, notification_preferences, timezone, remember_token, created_at, updated_at, deleted_at, anonymized_at)
 - **roles** (<u>id</u>, name, label, description, created_at, updated_at)
 - **permissions** (<u>id</u>, name, label, group, created_at, updated_at)
 - **permission_role** (<u>#permission_id</u> → permissions, <u>#role_id</u> → roles)
@@ -39,7 +39,7 @@ Généré depuis la base `congo_emploi` le 29/11/2026. Notation Merise : <u>clé
 
 ## Offres
 
-- **job_offers** (<u>id</u>, #company_id → companies, #author_id → users, title, slug, summary, description, type, contract_type, #city_id → cities, #sector_id → sectors, location, is_remote, education_level, min_experience_years, salary_min, salary_max, salary_currency, salary_period, positions, status, submitted_at, published_at, expires_at, closed_at, draft_reminded_at, expiry_reminded_at, #moderated_by → users, moderated_at, moderation_reason, is_featured, views_count, created_at, updated_at, deleted_at)
+- **job_offers** (<u>id</u>, #company_id → companies, #author_id → users, title, slug, summary, description, type, contract_type, #city_id → cities, #sector_id → sectors, location, is_remote, education_level, min_experience_years, salary_min, salary_max, salary_currency, salary_period, positions, max_applications, applications_count, status, submitted_at, published_at, expires_at, closed_at, filled_at, draft_reminded_at, expiry_reminded_at, #moderated_by → users, moderated_at, moderation_reason, is_featured, views_count, created_at, updated_at, deleted_at)
 - **job_skills** (<u>id</u>, #job_offer_id → job_offers, #skill_id → skills, is_required)
 - **job_offer_status_histories** (<u>id</u>, #job_offer_id → job_offers, #actor_id → users, from_status, to_status, reason, created_at)
 - **saved_job_offers** (<u>id</u>, #user_id → users, #job_offer_id → job_offers, created_at)

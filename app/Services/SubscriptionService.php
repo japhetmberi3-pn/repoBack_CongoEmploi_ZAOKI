@@ -40,15 +40,18 @@ class SubscriptionService
             throw ValidationException::withMessages(['plan_id' => "Cette formule n'est plus proposée."]);
         }
 
-        if ($company->subscriptions()->where('status', SubscriptionStatus::Pending->value)->exists()) {
-            throw ValidationException::withMessages([
-                'plan_id' => 'Une demande est déjà en attente de paiement. Réglez ou annulez la facture correspondante.',
-            ]);
-        }
-
         $current = $company->activeSubscription;
 
         $subscription = DB::transaction(function () use ($company, $plan, $requester, $paymentMethod, $current) {
+            // Verrou sur l'entreprise : deux clics simultanés ne créent pas deux demandes (ni deux factures)
+            Company::whereKey($company->id)->lockForUpdate()->first();
+
+            if ($company->subscriptions()->where('status', SubscriptionStatus::Pending->value)->exists()) {
+                throw ValidationException::withMessages([
+                    'plan_id' => 'Une demande est déjà en attente de paiement. Réglez ou annulez la facture correspondante.',
+                ]);
+            }
+
             $sub = new Subscription([
                 'company_id' => $company->id,
                 'plan_id' => $plan->id,
@@ -95,11 +98,14 @@ class SubscriptionService
     /** Paiement constaté (Mobile Money, virement, espèces) → facture payée, abonnement activé. */
     public function markInvoicePaid(Invoice $invoice, User $admin, string $method, ?string $reference, ?int $amount = null): Invoice
     {
-        if ($invoice->status !== InvoiceStatus::Pending) {
-            throw ValidationException::withMessages(['invoice' => "Facture au statut « {$invoice->status->label()} » : paiement impossible."]);
-        }
-
         DB::transaction(function () use ($invoice, $admin, $method, $reference, $amount) {
+            // Verrou : deux encaissements simultanés de la même facture n'activent pas deux fois la formule
+            $locked = Invoice::whereKey($invoice->id)->lockForUpdate()->first();
+
+            if ($locked->status !== InvoiceStatus::Pending) {
+                throw ValidationException::withMessages(['invoice' => "Facture au statut « {$locked->status->label()} » : paiement impossible."]);
+            }
+
             $invoice->payment_method = $method;
             $invoice->payment_reference = $reference;
             $invoice->amount = $amount ?? $invoice->amount;

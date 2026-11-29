@@ -33,6 +33,9 @@ class StoreJobOfferRequest extends FormRequest
             'salary_currency' => ['sometimes', Rule::in(['XAF', 'EUR', 'USD'])],
             'salary_period' => ['nullable', Rule::in(['month', 'day', 'hour', 'mission'])],
             'positions' => ['sometimes', 'integer', 'min:1', 'max:500'],
+            // Nombre de candidatures acceptées (null = illimité) ; ne peut pas descendre sous les candidatures déjà reçues
+            'max_applications' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:100000',
+                'min:'.max(1, (int) $this->route('jobOffer')?->applications_count)],
             'expires_at' => ['nullable', 'date', 'after:today'],
             'skills' => ['sometimes', 'array', 'max:20'],
             'skills.*' => ['string', 'max:60'],

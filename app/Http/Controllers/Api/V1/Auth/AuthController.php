@@ -15,6 +15,7 @@ use App\Notifications\AccountRegistered;
 use App\Notifications\PasswordChanged;
 use App\Services\AccountDataExporter;
 use App\Services\AuditLogger;
+use App\Services\LoginGuard;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,10 +27,6 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    private const MAX_FAILED_ATTEMPTS = 5;
-
-    private const LOCK_MINUTES = 15;
-
     public function register(RegisterRequest $request): JsonResponse
     {
         $data = $request->validated();
@@ -72,32 +69,30 @@ class AuthController extends Controller
         ], 201);
     }
 
-    public function login(LoginRequest $request): JsonResponse
+    /**
+     * Connexion. Protection contre les essais de mots de passe (LoginGuard) : 5 échecs → 1 minute d'attente,
+     * échec suivant → compte bloqué jusqu'à la réinitialisation du mot de passe.
+     */
+    public function login(LoginRequest $request, LoginGuard $guard): JsonResponse
     {
-        $user = User::where('email', strtolower($request->email))->first();
+        $email = strtolower($request->email);
+        $user = User::where('email', $email)->first();
 
-        // Le mot de passe est toujours vérifié (hachage factice si le compte n'existe pas) :
-        // même temps de réponse et même message, qu'un compte existe, soit verrouillé ou non.
+        $guard->ensureCanAttempt($email, $user);
+
+        // Le mot de passe est toujours vérifié (hachage factice si le compte n'existe pas) : même temps de réponse
         $passwordOk = Hash::check($request->password, $user?->password ?? self::dummyHash());
 
-        if (! $user || $user->isLocked() || ! $passwordOk) {
-            if ($user && ! $user->isLocked()) {
-                $this->registerFailedAttempt($user);
-            }
-
-            throw ValidationException::withMessages(['email' => self::FAILED_LOGIN_MESSAGE]);
+        if (! $user || ! $passwordOk) {
+            $guard->recordFailure($email, $user);
         }
 
         if ($user->status === AccountStatus::Suspended) {
             throw ValidationException::withMessages(['email' => 'Votre compte est suspendu. Contactez le support.']);
         }
 
-        $user->forceFill([
-            'failed_login_attempts' => 0,
-            'status' => AccountStatus::Active,
-            'locked_until' => null,
-            'last_login_at' => now(),
-        ])->save();
+        $guard->clear($email, $user);
+        $user->forceFill(['last_login_at' => now()])->save();
 
         return response()->json([
             'token' => $user->createToken($request->device_name ?? 'web')->plainTextToken,
@@ -249,29 +244,10 @@ class AuthController extends Controller
         ]);
     }
 
-    public const FAILED_LOGIN_MESSAGE = 'Identifiants incorrects, ou compte temporairement verrouillé après plusieurs échecs. Réessayez dans quelques minutes.';
-
     private static function dummyHash(): string
     {
         static $hash = null;
 
         return $hash ??= Hash::make('zaoki-dummy-password');
-    }
-
-    private function registerFailedAttempt(?User $user): void
-    {
-        if (! $user) {
-            return;
-        }
-
-        $user->increment('failed_login_attempts');
-
-        if ($user->failed_login_attempts >= self::MAX_FAILED_ATTEMPTS) {
-            $user->forceFill([
-                'status' => AccountStatus::Locked,
-                'locked_until' => now()->addMinutes(self::LOCK_MINUTES),
-                'failed_login_attempts' => 0,
-            ])->save();
-        }
     }
 }

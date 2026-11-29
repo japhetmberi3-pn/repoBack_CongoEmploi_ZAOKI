@@ -95,6 +95,9 @@ return [
         'description_max' => 158,
     ],
 
+    // Quota de l'API pour le serveur Next (rendu des pages publiques, tous visiteurs confondus), par minute
+    'internal_rate_per_minute' => (int) env('INTERNAL_RATE_PER_MINUTE', 3000),
+
     'cors_allowed_origins' => array_filter(explode(',', (string) env('CORS_ALLOWED_ORIGINS', 'http://localhost:3000'))),
 
 ];

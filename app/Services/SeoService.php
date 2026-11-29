@@ -46,7 +46,7 @@ class SeoService
             ." chez {$company}. ";
         $description = $this->limit($intro.($job->summary ?: $job->description), $this->cfg('description_max'));
         $url = $this->url('job', ['slug' => $job->slug]);
-        $open = $job->isOpenForApplications();
+        $open = $job->isOnline();
 
         return [
             'title' => $title,

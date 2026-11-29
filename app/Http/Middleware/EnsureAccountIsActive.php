@@ -6,7 +6,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Bloque les comptes suspendus ou verrouillés, même s'ils possèdent un jeton valide. */
+/** Bloque les comptes suspendus, verrouillés ou bloqués, même s'ils possèdent un jeton valide. */
 class EnsureAccountIsActive
 {
     public function handle(Request $request, Closure $next): Response
@@ -17,9 +17,11 @@ class EnsureAccountIsActive
             $user->currentAccessToken()?->delete();
 
             return response()->json([
-                'message' => $user->isLocked()
-                    ? 'Compte temporairement verrouillé. Réessayez plus tard.'
-                    : 'Votre compte est suspendu. Contactez le support.',
+                'message' => match (true) {
+                    $user->isBlocked() => 'Compte bloqué après trop de tentatives de connexion. Utilisez « Mot de passe oublié » pour le débloquer.',
+                    $user->isLocked() => 'Compte temporairement verrouillé. Réessayez dans une minute.',
+                    default => 'Votre compte est suspendu. Contactez le support.',
+                },
             ], 403);
         }
 

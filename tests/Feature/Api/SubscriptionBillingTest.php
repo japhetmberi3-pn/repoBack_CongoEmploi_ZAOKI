@@ -23,9 +23,14 @@ class SubscriptionBillingTest extends TestCase
         return JobOffer::factory()->for($company)->create(['author_id' => $author->id]);
     }
 
-    public function test_public_pricing_lists_the_four_zaoki_plans(): void
+    public function test_pricing_is_reserved_to_recruiters(): void
     {
-        $this->getJson('/api/v1/plans')
+        // Ni le grand public, ni les candidats ne voient les tarifs
+        $this->getJson('/api/v1/plans')->assertUnauthorized();
+        $this->actingAs($this->candidate())->getJson('/api/v1/plans')->assertForbidden();
+
+        [$recruiter] = $this->recruiterWithCompany();
+        $this->actingAs($recruiter)->getJson('/api/v1/plans')
             ->assertOk()
             ->assertJsonCount(4, 'data')
             ->assertJsonPath('data.0.slug', 'ponctuelle')

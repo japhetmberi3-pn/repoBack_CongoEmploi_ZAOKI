@@ -2,8 +2,19 @@
 
 // Génère MLD et MPD (Markdown) à partir de information_schema
 $outDir = __DIR__;
-$pdo = new PDO('mysql:host=127.0.0.1;port=3307;dbname=information_schema;charset=utf8mb4', 'root', '');
-$db = 'congo_emploi';
+// Identifiants lus dans .env (jamais de compte root codé en dur)
+$env = [];
+foreach (file(dirname(__DIR__, 2).'/.env', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+    if (preg_match('/^\s*([A-Z_]+)\s*=\s*"?(.*?)"?\s*$/', $line, $m)) {
+        $env[$m[1]] = $m[2];
+    }
+}
+$db = $env['DB_DATABASE'] ?? 'zaoki';
+$pdo = new PDO(
+    sprintf('mysql:host=%s;port=%s;dbname=information_schema;charset=utf8mb4', $env['DB_HOST'] ?? '127.0.0.1', $env['DB_PORT'] ?? '3307'),
+    $env['DB_USERNAME'] ?? 'root',
+    $env['DB_PASSWORD'] ?? '',
+);
 $technical = ['cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'migrations', 'sessions', 'password_reset_tokens', 'personal_access_tokens'];
 
 $groups = [
@@ -44,7 +55,7 @@ $rule = ['CASCADE' => 'suppression en cascade', 'SET NULL' => 'mise à NULL', 'R
 
 // ---------- MLD
 $m = "# MLD — Modèle logique des données\n\n";
-$m .= 'Généré depuis la base `congo_emploi` le '.date('d/m/Y').". Notation Merise : <u>clé primaire</u> soulignée, `#clé_étrangère` précédée d'un dièse (→ table référencée).\n\n";
+$m .= 'Généré depuis la base `zaoki` le '.date('d/m/Y').". Notation Merise : <u>clé primaire</u> soulignée, `#clé_étrangère` précédée d'un dièse (→ table référencée).\n\n";
 $m .= "> Ne pas modifier à la main : relancer `php docs/conception/generer-schema.php` après chaque migration.\n\n";
 foreach ($groups as $g => $ts) {
     $m .= "## $g\n\n";
@@ -70,7 +81,7 @@ file_put_contents("$outDir/03-merise-mld.md", $m);
 
 // ---------- MPD
 $p = "# MPD — Modèle physique des données (MySQL / MariaDB)\n\n";
-$p .= 'Généré depuis la base `congo_emploi` le '.date('d/m/Y').". Moteur InnoDB, jeu de caractères `utf8mb4_unicode_ci`, dates en UTC.\n\n";
+$p .= 'Généré depuis la base `zaoki` le '.date('d/m/Y').". Moteur InnoDB, jeu de caractères `utf8mb4_unicode_ci`, dates en UTC.\n\n";
 $p .= "> Ne pas modifier à la main : relancer `php docs/conception/generer-schema.php` après chaque migration.\n\n";
 foreach ($groups as $g => $ts) {
     $p .= "## $g\n\n";

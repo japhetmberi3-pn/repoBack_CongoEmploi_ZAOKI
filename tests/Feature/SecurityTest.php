@@ -2,12 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Models\Application;
 use App\Models\AuditLog;
 use App\Models\Company;
 use App\Models\JobOffer;
 use App\Models\User;
+use App\Services\LoginGuard;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
@@ -241,17 +241,17 @@ class SecurityTest extends TestCase
         $this->withoutMiddleware(ThrottleRequests::class);
         User::factory()->create(['email' => 'existe@example.cg']);
 
-        $unknown = $this->postJson('/api/v1/auth/login', ['email' => 'inconnu@example.cg', 'password' => 'x'])->json('errors.email.0');
-        $wrong = $this->postJson('/api/v1/auth/login', ['email' => 'existe@example.cg', 'password' => 'x'])->json('errors.email.0');
+        $try = fn (string $email, string $password = 'x') => $this->postJson('/api/v1/auth/login', ['email' => $email, 'password' => $password])->json('errors.email.0');
 
+        // Chaque étape (échecs, suspension d'une minute, blocage) renvoie le même message pour une adresse inconnue
         for ($i = 0; $i < 5; $i++) {
-            $this->postJson('/api/v1/auth/login', ['email' => 'existe@example.cg', 'password' => 'x']);
+            $this->assertSame($try('inconnu@example.cg'), $try('existe@example.cg'));
         }
-        $locked = $this->postJson('/api/v1/auth/login', ['email' => 'existe@example.cg', 'password' => 'password'])->json('errors.email.0');
+        $this->assertSame($try('inconnu@example.cg', 'password'), $try('existe@example.cg', 'password')); // en attente
 
-        $this->assertSame(AuthController::FAILED_LOGIN_MESSAGE, $unknown);
-        $this->assertSame($unknown, $wrong);
-        $this->assertSame($unknown, $locked);
+        $this->travel(61)->seconds();
+        $this->assertSame($try('inconnu@example.cg'), $try('existe@example.cg')); // bloqué
+        $this->assertSame(LoginGuard::BLOCKED_MESSAGE, $try('existe@example.cg', 'password'));
 
         // Mot de passe oublié : réponse identique, que l'adresse existe ou non
         $a = $this->postJson('/api/v1/auth/forgot-password', ['email' => 'existe@example.cg'])->json('message');

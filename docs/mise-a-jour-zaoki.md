@@ -13,7 +13,7 @@ Légende : ✅ en place · ➕ ajouté ou complété lors de la mise à jour · 
 | Configuration renommée | ➕ | `config/congo.php` → `config/zaoki.php` (`config('zaoki.…')`) |
 | Commande renommée | ➕ | `congo:automation` → `zaoki:automation` |
 | Adresses par défaut | ➕ | `admin@zaoki.local`, `support@zaoki.cg` (provisoire) |
-| Nom de la base `congo_emploi`, dossier du dépôt | ⏳ conservés | Renommer impose de recréer la base : à faire au déploiement |
+| Base de données | ➕ | Renommée `zaoki` / `zaoki_test` (compte `zaoki_app`) ; dossier du dépôt inchangé |
 | Logo, domaine, e-mails pro, réseaux sociaux | ⏳ | Hors backend (`SEO_DEFAULT_IMAGE=/images/og-zaoki.png` attend le visuel) |
 | Vérification OAPI / DANPI | ⏳ | Démarche juridique |
 

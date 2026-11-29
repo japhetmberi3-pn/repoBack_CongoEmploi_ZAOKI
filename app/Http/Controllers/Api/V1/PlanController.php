@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Plan;
 use Illuminate\Http\JsonResponse;
 
-/** Formules ZAOKI proposées aux recruteurs (page Tarifs). Gratuit pour les candidats. */
+/** Formules ZAOKI proposées aux recruteurs (réservé aux recruteurs connectés et à l'équipe). Gratuit pour les candidats. */
 class PlanController extends Controller
 {
     public function index(): JsonResponse
